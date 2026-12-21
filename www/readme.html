@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Интернет-магазин на 1С-Битрикс — описание проекта</title>
+	<style>
+		* {
+			box-sizing: border-box;
+		}
+
+		body {
+			font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+			font-size: 15px;
+			line-height: 1.6;
+			color: #212529;
+			background: #f8f9fa;
+			margin: 0;
+			padding: 40px 20px;
+		}
+
+		.wrap {
+			max-width: 860px;
+			margin: 0 auto;
+			background: #fff;
+			border-radius: 10px;
+			box-shadow: 0 2px 8px rgba(0, 0, 0, .05);
+			padding: 40px 44px;
+		}
+
+		h1 {
+			font-size: 26px;
+			margin: 0 0 8px;
+		}
+
+		h2 {
+			font-size: 19px;
+			margin: 32px 0 12px;
+			padding-bottom: 6px;
+			border-bottom: 1px solid #e9ecef;
+		}
+
+		p,
+		li {
+			color: #343a40;
+		}
+
+		code {
+			background: #f1f3f5;
+			padding: 2px 6px;
+			border-radius: 4px;
+			font-size: 13px;
+			font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		}
+
+		pre {
+			background: #212529;
+			color: #f8f9fa;
+			padding: 16px 18px;
+			border-radius: 8px;
+			overflow-x: auto;
+			font-size: 13px;
+			line-height: 1.5;
+		}
+
+		pre code {
+			background: transparent;
+			color: inherit;
+			padding: 0;
+		}
+
+		table {
+			width: 100%;
+			border-collapse: collapse;
+			margin: 12px 0;
+		}
+
+		th,
+		td {
+			border: 1px solid #dee2e6;
+			padding: 8px 12px;
+			text-align: left;
+			font-size: 14px;
+		}
+
+		th {
+			background: #f1f3f5;
+			font-weight: 600;
+		}
+
+		.muted {
+			color: #6c757d;
+			font-size: 13px;
+		}
+
+		.badge {
+			display: inline-block;
+			background: #0d6efd;
+			color: #fff;
+			font-size: 12px;
+			padding: 2px 10px;
+			border-radius: 20px;
+			margin-left: 8px;
+			vertical-align: middle;
+		}
+	</style>
+</head>
+
+<body>
+	<div class="wrap">
+
+		<h1>Интернет-магазин на 1С-Битрикс <span class="badge">D7</span></h1>
+		<p class="muted">Учебный/демо-проект: каталог товаров, корзина, оформление заказа</p>
+
+		<h2>Стек и окружение</h2>
+		<ul>
+			<li><b>CMS:</b> 1С-Битрикс: Управление сайтом (D7 API)</li>
+			<li><b>PHP:</b> 8.x</li>
+			<li><b>БД:</b> MySQL 8 (Percona)</li>
+			<li><b>Инфраструктура:</b> Docker (контейнеры <code>dev_php</code>, <code>dev_mysql</code>)</li>
+			<li><b>Шаблон сайта:</b> <code>local/templates/s1</code></li>
+		</ul>
+
+		<h2>Структура проекта</h2>
+		<pre><code>/about/                 каталог товаров (компонент vendor:onec.products)
+/cart/                  корзина (bitrix:sale.basket.basket)
+/add_to_cart.php        D7-обработчик добавления товара в корзину
+/local/
+  components/vendor/onec.products/   компонент каталога
+  modules/vendor.onec/               модуль синхронизации
+  templates/s1/                      шаблон сайта (header, footer, styles)
+/upload/                загруженные файлы
+/bitrix/                ядро CMS</code></pre>
+
+		<h2>Как работает корзина</h2>
+		<p>
+			Старый механизм <code>GET action=ADD2BASKET</code> в D7 не обрабатывается.
+			Добавление реализовано через штатный D7 API:
+		</p>
+		<pre><code>$fuserId = \Bitrix\Sale\Fuser::getId();
+$basket  = \Bitrix\Sale\Basket::loadItemsForFUser($fuserId, SITE_ID);
+$item    = $basket->createItem('catalog', $productId);
+$item->setFields([...]);
+$basket->addItem($item);
+$basket->save();</code></pre>
+		<p>
+			При повторном добавлении того же товара количество увеличивается через
+			<code>$item->setField('QUANTITY', $item->getQuantity() + 1)</code>
+			(у <code>BasketItem</code> нет метода <code>setQuantity()</code>).
+			Корзина привязана к <b>Fuser</b> — сущности, которая живёт в сессии через cookie.
+		</p>
+
+		<h2>Поток данных</h2>
+		<pre><code>/about/ (кнопка «В корзину»)
+   │  GET /add_to_cart.php?id=41
+   ▼
+add_to_cart.php
+   │  Basket::loadItemsForFUser()
+   │  createItem() → setFields() → addItem()
+   │  save()
+   ▼
+b_sale_basket (запись с FUSER_ID)
+   │  LocalRedirect('/cart/')
+   ▼
+/cart/ (bitrix:sale.basket.basket)
+   │  читает корзину по Fuser из сессии
+   ▼
+Таблица корзины с ценой и итогом</code></pre>
+
+		<h2>Основные таблицы БД</h2>
+		<table>
+			<tr>
+				<th>Таблица</th>
+				<th>Назначение</th>
+			</tr>
+			<tr>
+				<td><code>b_sale_basket</code></td>
+				<td>Позиции корзины (FUSER_ID, PRODUCT_ID, QUANTITY, PRICE)</td>
+			</tr>
+			<tr>
+				<td><code>b_sale_fuser</code></td>
+				<td>Пользователи корзины (привязка к сессии)</td>
+			</tr>
+			<tr>
+				<td><code>b_iblock_element</code></td>
+				<td>Товары инфоблока</td>
+			</tr>
+			<tr>
+				<td><code>b_catalog_price</code></td>
+				<td>Цены товаров</td>
+			</tr>
+		</table>
+
+		<h2>Быстрая проверка</h2>
+		<ol>
+			<li>Открыть <code>http://192.168.0.100:8588/about/</code></li>
+			<li>Нажать «В корзину» на товаре с ценой</li>
+			<li>Проверить <code>http://192.168.0.100:8588/cart/</code> — товар должен появиться</li>
+			<li>Повторный клик увеличивает количество, а не создаёт дубль</li>
+		</ol>
+
+		<h2>Что дальше</h2>
+		<ul>
+			<li>Оформление заказа: <code>bitrix:sale.order.ajax</code></li>
+			<li>Настройка типов плательщиков, служб доставки, платёжных систем в админке</li>
+			<li>Страница «Личный кабинет» (<code>/personal/</code>)</li>
+		</ul>
+
+	</div>
+</body>
+
+</html>

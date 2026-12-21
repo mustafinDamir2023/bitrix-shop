@@ -1,0 +1,29 @@
+﻿name: bitrix-shop
+
+services:
+  php:
+    build: ../php
+    container_name: shop_php
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT_PROD:-8090}:80"
+    volumes:
+      - ../www:/var/www/html
+      - ../php/php.ini:/usr/local/etc/php/conf.d/custom.ini:ro
+    depends_on:
+      - mysql
+    environment:
+      - TZ=Europe/Moscow
+
+  mysql:
+    image: percona:8.0
+    container_name: shop_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD}"
+      MYSQL_DATABASE: "${MYSQL_DATABASE}"
+    volumes:
+      - shop_mysql_data:/var/lib/mysql
+
+volumes:
+  shop_mysql_data:

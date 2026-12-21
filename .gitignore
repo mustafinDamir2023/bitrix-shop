@@ -1,0 +1,49 @@
+﻿# --- Ядро и служебное Битрикса ---
+/www/bitrix/
+!/www/bitrix/.settings.php.example
+/www/upload/
+/www/urlrewrite.php
+/www/.htaccess
+/www/.access.php
+/www/install.config
+/www/favicon.ico
+
+# --- Кэш ---
+/www/bitrix/cache/
+/www/bitrix/managed_cache/
+/www/bitrix/html_cache/
+/www/bitrix/stack_cache/
+/www/bitrix/backup/
+/www/bitrix/tmp/
+
+# --- Логи и дампы ---
+*.log
+*.sql
+*.sql.gz
+*.tar.gz
+*.zip
+error_log
+access_log
+
+# --- Секреты ---
+.env
+.env.*
+!.env.example
+/www/bitrix/.settings.php
+/www/bitrix/php_interface/dbconn.php
+/www/bitrix/php_interface/after_connect.php
+/www/bitrix/php_interface/after_connect_d7.php
+/www/bitrix/php_interface/init.php
+
+# --- Отладка ---
+/www/test_catalog.php
+/www/enable_catalog.php
+/www/onec_sync_api.php
+/www/tmp/
+
+# --- OS / IDE ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
